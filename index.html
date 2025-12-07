@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Festival Recommender</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* Estilos Cyberpunk / Dark Mode */
+        body { background-color: #121212; color: #e0e0e0; font-family: 'Segoe UI', sans-serif; padding-bottom: 100px; }
+        
+        .band-row { background: #1e1e1e; border-bottom: 1px solid #333; padding: 12px 0; align-items: center; transition: background 0.2s; }
+        .band-row:hover { background: #2a2a2a; }
+        
+        /* Estilos del Ranking */
+        .top-1 { background: linear-gradient(135deg, #ffd700 0%, #fdb931 100%); color: #000; font-weight: bold; border: none; }
+        .top-2 { background: linear-gradient(135deg, #e0e0e0 0%, #bdc3c7 100%); color: #000; font-weight: bold; border: none; }
+        .top-3 { background: linear-gradient(135deg, #cd7f32 0%, #a05a2c 100%); color: #fff; font-weight: bold; border: none; }
+        
+        .score-badge { font-size: 1.1rem; min-width: 60px; text-align: center; font-weight: 700; }
+        .sticky-bottom { background: #2c2c2c; border-top: 3px solid #bb86fc; padding: 15px; z-index: 1000; }
+        
+        /* Ajustes Mobile */
+        .band-name { font-size: 1rem; font-weight: 600; color: #fff; }
+        .band-style { font-size: 0.75rem; color: #aaa; }
+
+        /* ESTILOS DESTACADOS */
+        .highlight-text {
+            color: #f0f0f0; 
+            font-size: 1.1rem;
+            text-shadow: 0px 2px 4px rgba(0,0,0,0.8); 
+            background: rgba(187, 134, 252, 0.15); 
+            border: 1px solid rgba(187, 134, 252, 0.3);
+            padding: 8px 20px;
+            border-radius: 50px;
+            display: inline-block;
+            margin-top: 5px;
+            margin-bottom: 15px;
+        }
+
+        /* Caja de Leyenda Horizontal */
+        .legend-box {
+            background-color: #1e1e1e;
+            border-top: 2px solid #bb86fc;
+            border-bottom: 2px solid #bb86fc;
+            padding: 10px;
+            font-size: 0.75rem; /* Letra pequeñita para que quepa */
+            color: #ccc;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+        
+        /* Separador vertical para la leyenda */
+        .legend-separator {
+            color: #bb86fc;
+            margin: 0 8px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container py-4">
+    <div class="text-center mb-2">
+        <h1 class="mb-3" style="color: #bb86fc; font-weight: 700;">🎶🤘🏼Festival Recommender🤘🏼🎶</h1>
+        
+        <p class="highlight-text">✨ Puntúa las bandas según tus gustos y encuentra tu destino ✨</p>
+
+        <div class="legend-box d-flex flex-wrap justify-content-center align-items-center gap-1">
+            <span>🔥 5 - DIOSES</span>
+            <span class="legend-separator">|</span>
+            <span>🎸 3 - FAN</span>
+            <span class="legend-separator">|</span>
+            <span>🍺 1 - CURIOSIDAD</span>
+            <span class="legend-separator">|</span>
+            <span>⏭️ 0 - NEXT</span>
+        </div>
+    </div>
+
+    <div class="sticky-top bg-dark pt-3 pb-3 mb-2" style="top: 0px; background-color: #121212 !important; z-index: 900;">
+        <input type="text" id="search" class="form-control bg-dark text-white border-secondary shadow-sm" 
+               placeholder="🔍 Si lo prefieres, también puedes buscar aquí directamente tus bandas favoritas...">
+    </div>
+
+    <div id="bands-container">
+        <div class="text-center text-muted mt-5">
+            <div class="spinner-border text-light" role="status"></div>
+            <p class="mt-2">Cargando la base de datos...</p>
+        </div>
+    </div>
+
+    <div id="load-more-container" class="text-center mt-4 mb-4" style="display: none;">
+        <button onclick="loadMore()" class="btn btn-outline-light w-100 py-2">
+            ⬇️ Cargar 50 bandas más...
+        </button>
+    </div>
+</div>
+
+<div class="fixed-bottom sticky-bottom shadow-lg">
+    <div class="container d-flex gap-2">
+        <button onclick="resetear()" class="btn btn-outline-secondary" title="Borrar todo">🗑️</button>
+        <button onclick="calcularResultado()" class="btn btn-success flex-grow-1 fw-bold text-uppercase shadow">📊 Calcular Mi Festival</button>
+    </div>
+</div>
+
+<div class="modal fade" id="resultModal" tabindex="-1">
+    <div class="modal-dialog modal-lg modal-dialog-centered modal-dialog-scrollable">
+        <div class="modal-content bg-dark text-white border-secondary">
+            <div class="modal-header border-secondary">
+                <h5 class="modal-title">🏆 Tu Ranking de Festivales</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-3" id="modal-body">
+            </div>
+            <div class="modal-footer border-secondary justify-content-center bg-dark">
+                <div class="highlight-text mb-0" style="font-size: 0.9rem;">
+                    📸 Captura esto y compártelo 😉
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script src="data.js"></script>
+
+<script>
+    const container = document.getElementById('bands-container');
+    const searchInput = document.getElementById('search');
+    const loadMoreContainer = document.getElementById('load-more-container');
+    
+    // Variables de Estado
+    let userRatings = {}; 
+    let currentLimit = 50; // Empezamos mostrando 50
+    const ITEMS_PER_PAGE = 50;
+
+    function init() {
+        if (typeof bandsData === 'undefined') {
+            container.innerHTML = '<div class="alert alert-danger">Error: No se encuentra data.js</div>';
+            return;
+        }
+        renderBands();
+    }
+
+    // Función modificada para soportar paginación y búsqueda
+    function renderBands() {
+        const term = searchInput.value.toLowerCase();
+        
+        // Si hay búsqueda, el límite es infinito (queremos ver todos los resultados de la búsqueda)
+        // Si no hay búsqueda, usamos el límite actual de paginación
+        const effectiveLimit = term ? bandsData.length : currentLimit;
+        
+        let htmlContent = "";
+        let count = 0;
+        let visibleCount = 0;
+
+        // Recorremos los datos (usando forEach simple)
+        // OJO: Iteramos todo, pero solo generamos HTML hasta llegar al límite
+        for (let i = 0; i < bandsData.length; i++) {
+            const band = bandsData[i];
+            
+            // Filtro de búsqueda
+            if (band.name.toLowerCase().includes(term)) {
+                count++; // Contamos coincidencias totales
+                
+                // Solo renderizamos si estamos dentro del límite visible
+                if (count <= effectiveLimit) {
+                    const index = i;
+                    const currentRating = userRatings[index] || "0";
+                    const isVotedClass = currentRating > 0 ? "border-success" : "border-secondary";
+                    
+                    let ratingColor = "text-white";
+                    if(currentRating == 5) ratingColor = "text-warning fw-bold";
+                    if(currentRating == 3) ratingColor = "text-info";
+
+                    htmlContent += `
+                        <div class="row band-row gx-2">
+                            <div class="col-8">
+                                <div class="band-name">${band.name}</div>
+                                <div class="band-style">${band.style}</div>
+                            </div>
+                            <div class="col-4">
+                                <select class="form-select form-select-sm bg-dark ${ratingColor} ${isVotedClass} band-rating" 
+                                        data-index="${index}" onchange="saveRating(this)">
+                                    <option value="0" ${currentRating == 0 ? 'selected' : ''}>⏭️ 0 - Indiferente / No me interesa </option>
+                                    <option value="1" ${currentRating == 1 ? 'selected' : ''}>🍺 1 - Curiosidad → "Les vería con una cerveza de lejos" </option>
+                                    <option value="3" ${currentRating == 3 ? 'selected' : ''}>🎸 3 - Fan → "Me gustan mucho, concierto entero"</option>
+                                    <option value="5" ${currentRating == 5 ? 'selected' : ''}>🔥 5 - GOD → "Si no los veo, me da algo"</option>
+                                </select>
+                            </div>
+                        </div>
+                    `;
+                    visibleCount++;
+                }
+            }
+        }
+
+        container.innerHTML = htmlContent;
+
+        // Lógica del botón "Cargar Más"
+        // Solo lo mostramos si NO hay búsqueda activa Y quedan elementos por mostrar
+        if (!term && visibleCount < count) {
+            loadMoreContainer.style.display = 'block';
+        } else {
+            loadMoreContainer.style.display = 'none';
+        }
+
+        // Mensajes de vacío
+        if (count === 0) {
+            container.innerHTML = `<div class="text-center text-muted mt-5">No se encuentran bandas con ese nombre.</div>`;
+        }
+    }
+
+    // Función para aumentar el límite
+    window.loadMore = function() {
+        currentLimit += ITEMS_PER_PAGE;
+        renderBands(); // Re-renderizamos con el nuevo límite
+    }
+
+    window.saveRating = function(selectElement) {
+        const index = selectElement.getAttribute('data-index');
+        const val = selectElement.value;
+        
+        if (val > 0) {
+            userRatings[index] = val;
+            selectElement.className = `form-select form-select-sm bg-dark border-success band-rating`;
+            if(val == 5) selectElement.classList.add('text-warning', 'fw-bold');
+            else if(val == 3) selectElement.classList.add('text-info');
+            else selectElement.classList.add('text-white');
+        } else {
+            delete userRatings[index];
+            selectElement.className = `form-select form-select-sm bg-dark text-white border-secondary band-rating`;
+        }
+    }
+
+    searchInput.addEventListener('input', () => {
+        // Al buscar, reseteamos el scroll arriba para ver resultados
+        window.scrollTo(0, 0); 
+        renderBands();
+    });
+
+    window.calcularResultado = function() {
+        let festScores = {}; 
+        
+        Object.keys(userRatings).forEach(index => {
+            const rating = parseInt(userRatings[index]);
+            if(rating > 0) {
+                const bandFests = bandsData[index].fests;
+                bandFests.forEach(fest => {
+                    if (!festScores[fest]) festScores[fest] = 0;
+                    festScores[fest] += rating;
+                });
+            }
+        });
+
+        const sortedFests = Object.entries(festScores).sort((a, b) => b[1] - a[1]);
+        mostrarResultados(sortedFests);
+    }
+
+    function mostrarResultados(ranking) {
+        const modalBody = document.getElementById('modal-body');
+        
+        if (ranking.length === 0) {
+            modalBody.innerHTML = `<div class="text-center py-4"><h3>👻</h3><p>¡No has votado nada! Eso significa que estos festivales no son tu rollo, sorry.</p></div>`;
+        } else {
+            let html = '<div class="list-group">';
+            ranking.forEach((item, i) => {
+                let style = "bg-dark text-white border-secondary mb-1";
+                let icon = `<span class="badge bg-secondary me-2">#${i+1}</span>`;
+                let badgeColor = "bg-secondary";
+
+                if (i === 0) { 
+                    style = "top-1 mb-3 shadow"; icon = "👑"; badgeColor = "bg-dark text-warning";
+                } else if (i === 1) { 
+                    style = "top-2 mb-2"; icon = "🥈"; badgeColor = "bg-dark";
+                } else if (i === 2) { 
+                    style = "top-3 mb-3"; icon = "🥉"; badgeColor = "bg-dark";
+                }
+
+                html += `
+                    <div class="list-group-item d-flex justify-content-between align-items-center ${style} rounded">
+                        <div class="d-flex align-items-center">
+                            <span class="fs-4 me-2">${icon}</span>
+                            <span class="h6 m-0">${item[0]}</span>
+                        </div>
+                        <span class="badge ${badgeColor} score-badge rounded-pill">${item[1]} pts</span>
+                    </div>
+                `;
+            });
+            html += '</div>';
+            modalBody.innerHTML = html;
+        }
+        
+        new bootstrap.Modal(document.getElementById('resultModal')).show();
+    }
+
+    window.resetear = function() {
+        if(confirm("¿Empezar de cero?")) {
+            userRatings = {};
+            currentLimit = 50; // Resetear paginación también
+            searchInput.value = "";
+            renderBands();
+        }
+    }
+
+    init();
+</script>
+</body>
+</html>
